@@ -21,10 +21,10 @@ class Settings(BaseSettings):
     db_max_overflow: int = 10
     redis_url: str = "redis://redis:6379/0"
 
-    # --- Object storage (S3 / MinIO), encrypted at rest with SSE ------------
-    s3_endpoint: str | None = "http://minio:9000"
-    s3_access_key: SecretStr = SecretStr("minioadmin")
-    s3_secret_key: SecretStr = SecretStr("minioadmin")
+    # --- Object storage (S3 / SeaweedFS in dev), encrypted at rest with SSE ------------
+    s3_endpoint: str | None = "http://s3:8333"
+    s3_access_key: SecretStr = SecretStr("")
+    s3_secret_key: SecretStr = SecretStr("")
     s3_bucket: str = "healthassist"
     s3_region: str = "us-east-1"
     s3_sse: str | None = None  # "AES256" or "aws:kms" in production

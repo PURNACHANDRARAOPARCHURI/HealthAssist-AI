@@ -6,7 +6,7 @@ x-backend: &backend
   depends_on:
     postgres: { condition: service_healthy }
     redis: { condition: service_healthy }
-    minio: { condition: service_started }
+    s3: { condition: service_started }
   restart: unless-stopped
 
 services:
@@ -40,6 +40,12 @@ services:
   worker:
     <<: *backend
     command: ["arq", "app.workers.main.WorkerSettings"]
+    # Workers serve no HTTP; check queue connectivity instead of the image's API healthcheck.
+    healthcheck:
+      test: ["CMD", "arq", "--check", "app.workers.main.WorkerSettings"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
     depends_on:
       migrate: { condition: service_completed_successfully }
     deploy: { replicas: 2 }
@@ -91,17 +97,17 @@ services:
       retries: 10
     restart: unless-stopped
 
-  minio:
-    image: minio/minio:RELEASE.2025-04-22T22-12-26Z
-    command: ["server", "/data", "--console-address", ":9001"]
-    environment:
-      MINIO_ROOT_USER: ${S3_ACCESS_KEY:-minioadmin}
-      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:-minioadmin}
-    volumes: ["minio-data:/data"]
+  # S3-compatible object store for local/dev. In production use AWS S3 (or GCS) with SSE-KMS.
+  s3:
+    image: chrislusf/seaweedfs:3.97
+    command: ["server", "-dir=/data", "-s3", "-s3.port=8333", "-s3.config=/etc/seaweedfs/s3.json"]
+    volumes:
+      - s3-data:/data
+      - ./deploy/seaweedfs-s3.json:/etc/seaweedfs/s3.json:ro
     restart: unless-stopped
 
 volumes:
   pg-data:
   redis-data:
-  minio-data:
+  s3-data:
   hf-cache:

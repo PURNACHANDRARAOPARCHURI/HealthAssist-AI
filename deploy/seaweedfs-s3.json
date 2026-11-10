@@ -1,0 +1,9 @@
+{
+  "identities": [
+    {
+      "name": "healthassist",
+      "credentials": [{ "accessKey": "healthassist", "secretKey": "healthassist-dev-secret" }],
+      "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+    }
+  ]
+}

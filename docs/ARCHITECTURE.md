@@ -25,7 +25,7 @@ flowchart LR
   API -->|enqueue| Q[(Redis<br/>queue, cache, rate limit)]
   Q --> W[Workers x N<br/>OCR, chunk, embed, extract]
   API & W --> PG[(Postgres 17 + pgvector<br/>HNSW + FTS + audit)]
-  API & W --> S3[(S3 / MinIO<br/>SSE-encrypted PHI)]
+  API & W --> S3[(S3 / SeaweedFS<br/>SSE-encrypted PHI)]
   W --> EMB[TEI: bge-m3]
   API --> EMB
   API --> RR[TEI: bge-reranker-v2-m3]
