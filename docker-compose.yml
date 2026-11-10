@@ -1,0 +1,107 @@
+name: healthassist
+
+x-backend: &backend
+  build: ./backend
+  env_file: .env
+  depends_on:
+    postgres: { condition: service_healthy }
+    redis: { condition: service_healthy }
+    minio: { condition: service_started }
+  restart: unless-stopped
+
+services:
+  # --- Edge ---------------------------------------------------------------------------
+  gateway:
+    image: nginx:1.27-alpine
+    ports: ["8080:80"]
+    volumes: ["./deploy/nginx.conf:/etc/nginx/nginx.conf:ro"]
+    depends_on: [api, web]
+    restart: unless-stopped
+
+  web:
+    build: ./frontend
+    environment:
+      BACKEND_URL: http://api:8000
+    restart: unless-stopped
+
+  # --- Application ---------------------------------------------------------------------
+  migrate:
+    <<: *backend
+    command: ["alembic", "upgrade", "head"]
+    restart: "no"
+
+  api:
+    <<: *backend
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    volumes: ["./eval:/eval"]
+
+  worker:
+    <<: *backend
+    command: ["arq", "app.workers.main.WorkerSettings"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    deploy: { replicas: 2 }
+
+  # --- Model serving -------------------------------------------------------------------
+  embeddings:
+    image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.7
+    command: ["--model-id", "BAAI/bge-m3", "--max-batch-tokens", "16384", "--auto-truncate"]
+    volumes: ["hf-cache:/data"]
+    restart: unless-stopped
+
+  reranker:
+    image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.7
+    command: ["--model-id", "BAAI/bge-reranker-v2-m3", "--auto-truncate"]
+    volumes: ["hf-cache:/data"]
+    restart: unless-stopped
+
+  inference:
+    build: ./inference
+    environment:
+      VALIDATION_FILE: /app/eval/imaging.json
+      BATCH_WINDOW_MS: "8"
+    volumes: ["./eval/results:/app/eval:ro"]
+    restart: unless-stopped
+
+  # --- Data ----------------------------------------------------------------------------
+  postgres:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: healthassist
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-healthassist}
+      POSTGRES_DB: healthassist
+    command: ["postgres", "-c", "shared_buffers=512MB", "-c", "maintenance_work_mem=512MB",
+              "-c", "max_connections=300"]
+    volumes: ["pg-data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U healthassist"]
+      interval: 5s
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    volumes: ["redis-data:/data"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 10
+    restart: unless-stopped
+
+  minio:
+    image: minio/minio:RELEASE.2025-04-22T22-12-26Z
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:-minioadmin}
+    volumes: ["minio-data:/data"]
+    restart: unless-stopped
+
+volumes:
+  pg-data:
+  redis-data:
+  minio-data:
+  hf-cache:

@@ -1,0 +1,74 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #f6f8fb;
+  --surface: #ffffff;
+  --surface-2: #f1f4f9;
+  --border: #e3e8ef;
+  --text: #0f172a;
+  --muted: #5b6577;
+  --accent: #0d7c86;
+  --accent-soft: #e2f4f5;
+  --danger: #c2410c;
+  --danger-soft: #fdeee6;
+  --ok: #15803d;
+  --ok-soft: #e7f6ec;
+  --warn: #a16207;
+  --warn-soft: #fdf6e3;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0b1017;
+    --surface: #121923;
+    --surface-2: #19222e;
+    --border: #253041;
+    --text: #e6ebf2;
+    --muted: #93a0b4;
+    --accent: #3cc3cc;
+    --accent-soft: #11313a;
+    --danger: #fb8b5b;
+    --danger-soft: #3a1d12;
+    --ok: #4ade80;
+    --ok-soft: #12301d;
+    --warn: #facc15;
+    --warn-soft: #332a0c;
+  }
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-border: var(--border);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+html, body { background: var(--bg); color: var(--text); }
+body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+
+.card { @apply rounded-xl border border-border bg-surface; }
+.btn { @apply inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition disabled:opacity-50 disabled:cursor-not-allowed; }
+/* Use as "btn btn-primary" / "btn btn-ghost" (Tailwind v4 cannot @apply custom classes). */
+.btn-primary { @apply bg-accent text-white hover:opacity-90; }
+.btn-ghost { @apply border border-border bg-surface hover:bg-surface-2; }
+.input { @apply w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent-soft; }
+.label { @apply mb-1 block text-xs font-medium text-muted; }
+
+.prose-clinical h1, .prose-clinical h2, .prose-clinical h3 { font-weight: 600; margin: 0.8em 0 0.3em; }
+.prose-clinical p { margin: 0.45em 0; line-height: 1.6; }
+.prose-clinical ul { list-style: disc; padding-left: 1.25rem; margin: 0.4em 0; }
+.prose-clinical ol { list-style: decimal; padding-left: 1.25rem; margin: 0.4em 0; }
+.prose-clinical strong { font-weight: 600; }
+.prose-clinical table { border-collapse: collapse; margin: 0.5em 0; font-size: 0.85rem; }
+.prose-clinical td, .prose-clinical th { border: 1px solid var(--border); padding: 4px 8px; }

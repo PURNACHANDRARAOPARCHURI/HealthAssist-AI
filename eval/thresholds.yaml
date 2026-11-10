@@ -1,0 +1,21 @@
+# Release gates. A model or pipeline that misses its gate blocks the release (CI exits non-zero).
+# Quality metrics are all >= 0.90; latency budgets keep the system responsive.
+
+ocr:
+  char_accuracy: 0.95          # 1 - CER on scanned clinical documents
+retrieval:                     # bge-m3 + pgvector + FTS + RRF + bge-reranker-v2-m3
+  recall_at_10: 0.90
+  mrr: 0.90
+  latency_p95_ms: 400
+extraction:                    # Gemini Flash structured extraction
+  micro_f1: 0.90
+llm_qa:                        # MedQA-style MCQ (USMLE)
+  accuracy: 0.90
+  latency_p95_ms: 8000
+groundedness:                  # validator judge on held-out clinical Q&A
+  mean_grounded_score: 0.90
+imaging:                       # DenseNet121 on your labelled CXR validation set
+  per_class_auroc: 0.90        # classes below this gate ship as "unvalidated"
+  macro_auroc_validated: 0.90
+  min_validated_classes: 5
+  latency_p95_ms: 600

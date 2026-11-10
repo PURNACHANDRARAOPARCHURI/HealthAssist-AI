@@ -1,0 +1,41 @@
+SYNTHETIC TEST DOCUMENT - NOT A REAL PATIENT
+
+DISCHARGE SUMMARY
+Patient: Alex Testpatient   MRN: TST-000123   Admitted: 2026-10-02   Discharged: 2026-10-06
+
+Chief Complaint: Shortness of breath and leg swelling for 4 days.
+
+History of Present Illness:
+68-year-old with known heart failure with reduced ejection fraction (EF 30%), type 2 diabetes
+and chronic kidney disease stage 3a, presenting with progressive dyspnea on exertion, orthopnea
+and bilateral lower-extremity edema after running out of furosemide one week ago.
+
+Past Medical History:
+Heart failure with reduced ejection fraction; Type 2 diabetes mellitus; Hypertension; CKD stage 3a.
+
+Allergies: Penicillin (rash).
+
+Medications:
+Furosemide 40 mg PO twice daily
+Sacubitril/valsartan 49/51 mg PO twice daily
+Metoprolol succinate 50 mg PO daily
+Empagliflozin 10 mg PO daily
+Metformin 500 mg PO twice daily
+
+Lab Results:
+BNP 1840 pg/mL (high; reference < 100)
+Creatinine 1.6 mg/dL (high; reference 0.7-1.3)
+eGFR 44 mL/min/1.73m2 (low)
+Potassium 5.3 mmol/L (high; reference 3.5-5.0)
+Sodium 134 mmol/L (low; reference 135-145)
+HbA1c 8.1 % (high)
+Troponin I 0.03 ng/mL (normal; reference < 0.04)
+
+Imaging:
+Chest X-ray: cardiomegaly with small bilateral pleural effusions and pulmonary vascular congestion.
+
+Assessment and Plan:
+Acute on chronic decompensated heart failure precipitated by diuretic non-adherence.
+Diuresed with IV furosemide, net negative 4.2 L. Discharged on oral furosemide 40 mg twice daily.
+Monitor potassium and creatinine within 1 week given hyperkalemia and CKD.
+Cardiology follow-up in 2 weeks. Daily weights; call if weight increases more than 2 kg in 3 days.
