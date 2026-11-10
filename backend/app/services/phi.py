@@ -33,7 +33,7 @@ class Pseudonymizer:
 
     def redact(self, text: str) -> str:
         for name in sorted({n for n in self.known_names if n and len(n) > 2}, key=len, reverse=True):
-            text = re.sub(re.escape(name), lambda m: self._token("PATIENT", name), text, flags=re.I)
+            text = re.sub(re.escape(name), lambda m, n=name: self._token("PATIENT", n), text, flags=re.I)
             for part in name.split():
                 if len(part) > 2:
                     text = re.sub(rf"\b{re.escape(part)}\b", lambda m, p=part: self._token("NAME", p), text)

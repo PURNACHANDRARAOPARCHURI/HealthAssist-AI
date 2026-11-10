@@ -161,8 +161,9 @@ async def reasoning(state: AgentState) -> dict:
     parts: list[str] = []
     model = settings.llm_fast_model
     ttft: float | None = None
-    async for token, model in llm().stream(prompt, system=REASONING_SYSTEM,
-                                           strong=state["plan"]["strong_model"]):
+    async for token, used_model in llm().stream(prompt, system=REASONING_SYSTEM,
+                                                strong=state["plan"]["strong_model"]):
+        model = used_model
         if ttft is None:
             ttft = time.perf_counter() - t0
         parts.append(token)

@@ -49,12 +49,20 @@ build-backend = "hatchling.build"
 packages = ["app"]
 
 [tool.ruff]
-line-length = 110
+line-length = 120
 target-version = "py311"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "ASYNC"]
+# B008: FastAPI's dependency injection idiom (Depends/File/Form in defaults) is intentional.
+# UP042: keep (str, Enum) so SQLAlchemy enum persistence stays unchanged.
+ignore = ["B008", "UP042"]
+
+[tool.ruff.lint.isort]
+known-third-party = ["alembic"]
+known-first-party = ["app"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]

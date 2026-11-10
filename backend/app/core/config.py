@@ -42,8 +42,8 @@ class Settings(BaseSettings):
     gemini_use_vertex: bool = False  # Use Vertex AI (BAA-covered) for real PHI
     gcp_project: str | None = None
     gcp_location: str = "us-central1"
-    llm_fast_model: str = "gemini-2.5-flash"
-    llm_strong_model: str = "gemini-2.5-pro"
+    llm_fast_model: str = "gemini-3.5-flash"
+    llm_strong_model: str = "gemini-3.8-flash"
     llm_fast_thinking_budget: int = 0  # 0 = no thinking -> lowest latency
     llm_strong_thinking_budget: int = 1024
     llm_timeout_s: float = 45.0
