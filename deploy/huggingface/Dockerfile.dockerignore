@@ -1,0 +1,13 @@
+# Build context for local test builds (--build-arg SRC=local). Never send secrets or build output.
+.env
+.git
+**/node_modules
+**/.next
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+eval/datasets
+eval/results
+*.pdf
+docs
