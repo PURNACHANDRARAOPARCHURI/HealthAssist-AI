@@ -35,6 +35,7 @@ async def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--share-with", action="append", default=[], metavar="EMAIL")
     ap.add_argument("--timeout", type=int, default=900, help="seconds to wait for indexing")
+    ap.add_argument("--no-wait", action="store_true", help="queue the documents and return without waiting")
     args = ap.parse_args()
 
     manifest_path = DATA / "corpus.json"
@@ -90,6 +91,9 @@ async def main() -> int:
     for doc_id in queued:
         await enqueue("process_document", str(doc_id), job_id=f"doc:{doc_id}:{uuid.uuid4().hex[:6]}")
     print(f"{len(manifest)} patients ready, {len(queued)} documents queued for indexing")
+    if args.no_wait:
+        await engine.dispose()
+        return 0
 
     waited = 0
     while queued and waited < args.timeout:

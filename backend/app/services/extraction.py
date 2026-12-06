@@ -37,6 +37,6 @@ SYSTEM = (
 async def extract_clinical(text: str) -> ClinicalExtraction:
     parsed, _ = await llm().generate(
         f"DOCUMENT:\n{text[:60000]}", system=SYSTEM, schema=ClinicalExtraction, temperature=0.0,
-        max_tokens=4096,
+        max_tokens=4096, background=True,
     )
     return parsed

@@ -128,14 +128,18 @@ async def retrieve(db: AsyncSession, query: str, patient_ids: list[uuid.UUID] | 
         return []
 
     t1 = time.perf_counter()
-    try:
-        ranked = await model_clients.rerank(query, [f"{h.section or ''}: {h.content}" for h in candidates])
-        for idx, score in ranked:
-            candidates[idx].score = score
-        hits = sorted((h for h in candidates if h.score >= settings.rerank_min_score),
-                      key=lambda h: h.score, reverse=True)[:top_n]
-    except Exception:
-        # Graceful degradation: if the reranker is down, fall back to the RRF order.
+    hits: list[Hit] | None = None
+    if settings.rerank_url:  # empty in lite deployments that run no reranker
+        try:
+            ranked = await model_clients.rerank(query, [f"{h.section or ''}: {h.content}" for h in candidates])
+            for idx, score in ranked:
+                candidates[idx].score = score
+            hits = sorted((h for h in candidates if h.score >= settings.rerank_min_score),
+                          key=lambda h: h.score, reverse=True)[:top_n]
+        except Exception:
+            hits = None
+    if hits is None:
+        # No reranker, or it is down: fall back to the RRF order.
         hits = candidates[:top_n]
         for h in hits:
             h.score = h.rrf

@@ -282,6 +282,36 @@ The codespace runs on a 4-core, 16 GB machine and counts against the free Codesp
 GitHub account that opens it. Stop it from [github.com/codespaces](https://github.com/codespaces) when
 you're done. The setup lives in [`.devcontainer/`](.devcontainer/).
 
+### Deploy for free on Render (lite mode)
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/PURNACHANDRARAOPARCHURI/HealthAssist-AI)
+
+[`render.yaml`](render.yaml) creates three free Render services: one web service (512 MB RAM,
+0.1 CPU), Postgres with pgvector, and Key Value (Redis). The full stack needs about 10 GB of RAM, so
+this build ([`deploy/render/`](deploy/render/)) runs in **lite mode**:
+
+| Full stack | Lite mode on Render |
+|---|---|
+| bge-m3 embeddings on TEI | Gemini embeddings (`gemini-embedding-001`, 1024-d) |
+| bge-reranker-v2-m3 cross-encoder | No reranker; results keep their RRF order |
+| DenseNet121 for chest X-rays (validated classes, Grad-CAM) | Gemini vision for every image, always marked *unvalidated* |
+| Separate arq worker containers | Worker runs inside the API process |
+| S3 object storage | Files stored in Postgres (`STORAGE_BACKEND=postgres`) |
+| Gemini Flash (fast) and a stronger Flash model | `gemini-3.5-flash-lite` and `gemini-3.1-flash-lite`: free-tier keys get about 500 requests a day for each, against about 20 for Flash |
+| Extraction runs as soon as a document arrives | Background extraction waits 30 s between calls, so visitors' questions keep most of the per-minute quota |
+
+1. Click **Deploy to Render**, sign in, and paste your Gemini API key when asked for
+   `GEMINI_API_KEY`.
+2. The first deploy builds the image (about 10–15 minutes), then queues 12 demo patients with 72
+   documents. Because of the pacing above, documents are indexed about one every 30 seconds, so the
+   full demo set is ready about 40 minutes after the first start. It persists in Postgres after that.
+   Sign in with `demo@example.com` / `HealthAssist-demo`. The admin password is the generated value of
+   `ADMIN_PASSWORD`, shown in the service's **Environment** tab.
+
+Free-tier limits: the service sleeps after 15 minutes without visitors and takes 1–2 minutes to wake.
+Render deletes free Postgres databases 30 days after creation (with a 14-day grace period), after
+which you need to create a new one.
+
 ### Deploy your own Hugging Face Space
 
 [`deploy/huggingface/`](deploy/huggingface/) packages the whole stack as one container for a Hugging

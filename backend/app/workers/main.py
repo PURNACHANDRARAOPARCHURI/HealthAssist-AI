@@ -116,7 +116,7 @@ async def analyze_image(ctx, image_id: str) -> dict:
         try:
             data = await storage.get_object(img.storage_key)
             t0 = time.perf_counter()
-            if img.modality == "CXR":
+            if img.modality == "CXR" and settings.imaging_url:
                 res = await model_clients.predict_cxr(data, img.filename, heatmap=True)
                 heatmap_key = None
                 if res.get("heatmap_png_b64"):
@@ -131,7 +131,7 @@ async def analyze_image(ctx, image_id: str) -> dict:
                     [types.Part.from_bytes(data=data, mime_type=img.content_type),
                      f"List visible radiological findings on this {img.modality} image."],
                     system="You are a radiology assistant. Report only visible findings. Be conservative.",
-                    schema=VisionReport, strong=True)
+                    schema=VisionReport, strong=True, background=True)
                 pred = Prediction(image_id=img.id, model_name=model, model_version="vlm",
                                   findings=[{"label": f.label, "probability": f.confidence,
                                              "positive": f.positive, "validated": False}

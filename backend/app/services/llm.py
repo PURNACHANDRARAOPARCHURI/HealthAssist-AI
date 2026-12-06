@@ -7,6 +7,8 @@ If the strong tier fails or its breaker is open, the request degrades to the fas
 of erroring.
 """
 
+import asyncio
+import time
 from collections.abc import AsyncIterator
 from typing import Any, TypeVar
 
@@ -38,6 +40,16 @@ class LLMGateway:
             settings.llm_fast_model: CircuitBreaker("llm-fast"),
             settings.llm_strong_model: CircuitBreaker("llm-strong"),
         }
+        self._bg_lock = asyncio.Lock()
+        self._bg_next = 0.0
+
+    async def _pace_background(self) -> None:
+        """Space out background calls so interactive questions keep most of a small per-minute quota."""
+        async with self._bg_lock:
+            delay = self._bg_next - time.monotonic()
+            if delay > 0:
+                await asyncio.sleep(delay)
+            self._bg_next = time.monotonic() + settings.llm_background_min_interval_s
 
     def _models(self, strong: bool) -> list[str]:
         return [settings.llm_strong_model, settings.llm_fast_model] if strong else [settings.llm_fast_model]
@@ -50,8 +62,9 @@ class LLMGateway:
             "system_instruction": system,
             "temperature": temperature,
             "max_output_tokens": max_tokens or settings.llm_max_output_tokens,
-            "thinking_config": types.ThinkingConfig(thinking_budget=budget),
         }
+        if budget >= 0:  # negative: send no thinking config (Flash-Lite models reject one)
+            kwargs["thinking_config"] = types.ThinkingConfig(thinking_budget=budget)
         if schema is not None:
             kwargs["response_mime_type"] = "application/json"
             kwargs["response_schema"] = schema
@@ -59,8 +72,11 @@ class LLMGateway:
 
     async def generate(self, contents: Any, *, system: str | None = None, schema: type[M] | None = None,
                        strong: bool = False, temperature: float = 0.1,
-                       max_tokens: int | None = None) -> tuple[str | M, str]:
-        """Return (text or parsed schema object, model used)."""
+                       max_tokens: int | None = None, background: bool = False) -> tuple[str | M, str]:
+        """Return (text or parsed schema object, model used). `background` marks work nobody is
+        waiting on (extraction, image description), which is paced when LLM_BACKGROUND_MIN_INTERVAL_S > 0."""
+        if background and settings.llm_background_min_interval_s > 0:
+            await self._pace_background()
         last_exc: Exception | None = None
         for model in self._models(strong):
             cfg = self._config(model, system, schema, temperature, max_tokens)

@@ -1,3 +1,4 @@
+import asyncio
 import time
 import uuid
 from contextlib import asynccontextmanager
@@ -22,8 +23,20 @@ from app.services.model_clients import close_http
 async def lifespan(_: FastAPI):
     configure_logging(settings.log_level)
     await storage.ensure_bucket()
-    log.info("startup", env=settings.env)
+    worker = None
+    if settings.inline_worker:
+        # Hosts without background workers: process the arq queue inside the API process.
+        from arq.worker import create_worker
+
+        from app.workers.main import WorkerSettings
+
+        worker = create_worker(WorkerSettings, max_jobs=settings.inline_worker_max_jobs, handle_signals=False)
+        worker_task = asyncio.create_task(worker.async_run())
+    log.info("startup", env=settings.env, inline_worker=settings.inline_worker)
     yield
+    if worker is not None:
+        await worker.close()
+        worker_task.cancel()
     await close_http()
     await close_redis()
     await engine.dispose()

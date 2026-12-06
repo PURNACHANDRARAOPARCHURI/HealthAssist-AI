@@ -1,0 +1,13 @@
+# Build context for local test builds. Render builds from a clean clone, so this only matters locally.
+.env
+.git
+**/node_modules
+**/.next
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+eval/datasets
+eval/results
+*.pdf
+docs

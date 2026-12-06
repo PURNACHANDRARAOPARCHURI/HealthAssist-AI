@@ -1,0 +1,50 @@
+# Render Blueprint: the free "lite" demo of HealthAssist AI (see deploy/render/Dockerfile).
+# Deploy: https://render.com/deploy?repo=https://github.com/PURNACHANDRARAOPARCHURI/HealthAssist-AI
+# Render asks for GEMINI_API_KEY during setup. Free Postgres expires 30 days after creation.
+services:
+  - type: web
+    name: healthassist-ai-demo  # public URL: https://healthassist-ai-demo.onrender.com
+    runtime: docker
+    plan: free
+    region: oregon
+    dockerfilePath: ./deploy/render/Dockerfile
+    dockerContext: .
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: DATABASE_URL
+        fromDatabase:
+          name: healthassist-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: healthassist-kv
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ADMIN_EMAIL
+        value: admin@example.com
+      - key: ADMIN_PASSWORD
+        generateValue: true
+      - key: DEMO_SEED
+        value: "true"
+      - key: DEMO_EMAIL
+        value: demo@example.com
+      - key: DEMO_PASSWORD
+        value: HealthAssist-demo
+
+  - type: keyvalue
+    name: healthassist-kv
+    plan: free
+    region: oregon
+    maxmemoryPolicy: volatile-lru
+    ipAllowList: []
+
+databases:
+  - name: healthassist-db
+    plan: free
+    region: oregon
+    databaseName: healthassist
+    user: healthassist
+    ipAllowList: []

@@ -28,6 +28,8 @@ class Settings(BaseSettings):
     s3_bucket: str = "healthassist"
     s3_region: str = "us-east-1"
     s3_sse: str | None = None  # "AES256" or "aws:kms" in production
+    # "s3", or "postgres" to keep files in a `blobs` table (small single-service hosts with no object store)
+    storage_backend: str = "s3"
     max_upload_mb: int = 50
 
     # --- Auth ----------------------------------------------------------------
@@ -47,12 +49,22 @@ class Settings(BaseSettings):
     gcp_location: str = "us-central1"
     llm_fast_model: str = "gemini-3.5-flash"
     llm_strong_model: str = "gemini-3.8-flash"
-    llm_fast_thinking_budget: int = 0  # 0 = no thinking -> lowest latency
+    # Thinking budgets: 0 = no thinking (lowest latency); negative = send no thinking config at all,
+    # for models that reject one (Flash-Lite).
+    llm_fast_thinking_budget: int = 0
     llm_strong_thinking_budget: int = 1024
     llm_timeout_s: float = 45.0
+    # Minimum seconds between background LLM calls (extraction, image description); 0 = no pacing.
+    # Useful on free-tier keys with a small per-minute quota, so interactive questions still get through.
+    llm_background_min_interval_s: float = 0.0
     llm_max_output_tokens: int = 2048
 
     # --- Model serving -------------------------------------------------------
+    # Lite deployments (no room for self-hosted models) can set EMBED_PROVIDER=gemini, leave RERANK_URL
+    # empty (results keep their RRF order) and leave IMAGING_URL empty (X-rays go to the vision model,
+    # flagged unvalidated).
+    embed_provider: str = "tei"  # "tei" or "gemini"
+    gemini_embed_model: str = "gemini-embedding-001"
     embed_url: str = "http://embeddings:80"  # HF TEI: BAAI/bge-m3
     rerank_url: str = "http://reranker:80"  # HF TEI: BAAI/bge-reranker-v2-m3
     imaging_url: str = "http://inference:8001"  # DenseNet121 (TorchXRayVision)
@@ -74,6 +86,9 @@ class Settings(BaseSettings):
     history_turns: int = 6
 
     # --- Platform -------------------------------------------------------------
+    # Run the arq worker inside the API process (hosts without background workers).
+    inline_worker: bool = False
+    inline_worker_max_jobs: int = 2
     rate_limit_per_min: int = 120
     phi_redaction: bool = True
     otel_endpoint: str | None = None
