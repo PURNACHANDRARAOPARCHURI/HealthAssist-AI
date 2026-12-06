@@ -21,6 +21,13 @@ BAAI bge-m3 and bge-reranker-v2-m3 · DenseNet121 · RapidOCR · NGINX · Docker
 > sample and evaluation records in this repository are synthetic. No real patient data is
 > included.
 
+### ▶ Try it in your browser
+
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/PURNACHANDRARAOPARCHURI/HealthAssist-AI?quickstart=1)
+
+Click the button to start the whole app in a GitHub Codespace and open it in your browser. You
+don't need to install anything. [How it works ↓](#run-it-in-github-codespaces)
+
 ---
 
 ## Contents
@@ -202,14 +209,14 @@ LLM and are restored in the answer.
 
 ### 5. CI/CD workflow (GitHub Actions)
 
-Defined in [`.github/workflows/ci.yml`](.github/workflows/ci.yml). It runs on every push to `main`
-and on every pull request.
+Defined in [`.github/workflows/ci.yml`](.github/workflows/ci.yml). It runs on every push to `main`,
+on every pull request, and when you start it by hand from the Actions tab.
 
 ```mermaid
 flowchart LR
-  T["push to main<br/>or pull request"] --> B["backend job<br/>ubuntu-latest, Python 3.12 via uv<br/>ruff check, pytest"]
+  T["push to main, pull request<br/>or manual run"] --> B["backend job<br/>ubuntu-latest, Python 3.12 via uv<br/>ruff check, pytest"]
   T --> F["frontend job<br/>ubuntu-latest, Node 22<br/>npm ci, tsc --noEmit, next build"]
-  B --> E["eval-gate job<br/>push to main only<br/>self-hosted staging runner<br/>run_eval.py --suite all"]
+  B --> E["eval-gate job<br/>manual runs only, when STAGING_RUNNER is true<br/>self-hosted staging runner<br/>run_eval.py --suite all"]
   E --> R{All gates passed?}
   R -- yes --> OK[Release allowed]
   R -- no --> NO[Workflow fails, release blocked]
@@ -219,12 +226,13 @@ flowchart LR
 |---|---|---|
 | `backend` | `ubuntu-latest` | Check out the code, set up uv, create a Python 3.12 venv, `uv pip install -e ".[dev]"`, `ruff check .`, `pytest -q` |
 | `frontend` | `ubuntu-latest` | Check out the code, set up Node 22 with an npm cache, `npm ci`, `npm run lint` (TypeScript type check), `npm run build` |
-| `eval-gate` | `self-hosted, staging` | Runs after `backend` succeeds, on pushes to `main` only: `docker compose run --rm api python /eval/run_eval.py --suite all` against the staging stack and its private datasets |
+| `eval-gate` | `self-hosted, staging` | Manual runs only, after `backend` succeeds: `docker compose run --rm api python /eval/run_eval.py --suite all` against the staging stack and its private datasets |
 
-> The `eval-gate` job needs a [self-hosted runner](https://docs.github.com/actions/hosting-your-own-runners)
-> with the labels `self-hosted` and `staging`, Docker installed and the datasets in
-> `eval/datasets/`. Until one is registered, that job waits in the queue and never starts. The `backend` and
-> `frontend` jobs run on GitHub's own runners.
+> **Turning on `eval-gate`:** register a [self-hosted runner](https://docs.github.com/actions/hosting-your-own-runners)
+> with the labels `self-hosted` and `staging`, Docker installed and the datasets in `eval/datasets/`.
+> Then set the repository variable `STAGING_RUNNER` to `true` (Settings → Secrets and variables →
+> Actions → Variables) and start the workflow from **Actions → ci → Run workflow**. Until then the job
+> is skipped. The `backend` and `frontend` jobs always run on GitHub's own runners.
 
 To reproduce CI on your machine:
 
@@ -256,7 +264,25 @@ flowchart LR
 
 ## Getting started
 
-### Prerequisites
+### Run it in GitHub Codespaces
+
+The fastest way to try the app is in the cloud, with nothing to install:
+
+1. Click **[Open in GitHub Codespaces](https://codespaces.new/PURNACHANDRARAOPARCHURI/HealthAssist-AI?quickstart=1)**,
+   or on the repo page click **Code → Codespaces → Create codespace on main**.
+2. When asked, paste a **Gemini API key** into `GEMINI_API_KEY`. You can get a free one from
+   [Google AI Studio](https://aistudio.google.com/app/apikey). You can skip this step, but the AI
+   assistant and document extraction won't work without a key.
+3. Wait 5–10 minutes the first time, while the Docker Compose stack builds and downloads about 3 GB
+   of models. The terminal prints a welcome note with the **demo admin email and password**.
+4. Port **8080** (labelled *HealthAssist AI*) opens in a new browser tab. If it doesn't, open the
+   **Ports** tab and click the globe icon next to 8080.
+
+The codespace runs on a 4-core, 16 GB machine and counts against the free Codespaces hours of the
+GitHub account that opens it. Stop it from [github.com/codespaces](https://github.com/codespaces) when
+you're done. The setup lives in [`.devcontainer/`](.devcontainer/).
+
+### Prerequisites (local install)
 
 - Docker Desktop or Docker Engine with Compose v2. The default settings fit a machine with 16 GB of RAM.
 - A Google Gemini API key ([Google AI Studio](https://aistudio.google.com/)). For real patient data,

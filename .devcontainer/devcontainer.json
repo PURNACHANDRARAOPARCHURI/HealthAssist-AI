@@ -1,0 +1,27 @@
+{
+  // One-click demo: GitHub Codespaces builds this container, starts the full Docker Compose
+  // stack inside it and opens the web app on port 8080.
+  "name": "HealthAssist AI",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {}
+  },
+  // The model servers (bge-m3, bge-reranker-v2-m3, DenseNet121) need about 10 GB of RAM.
+  "hostRequirements": { "cpus": 4, "memory": "16gb", "storage": "32gb" },
+  // Codespaces asks for this when the codespace is created. Without it the app still starts,
+  // but the assistant, document extraction and the validator judge are unavailable.
+  "secrets": {
+    "GEMINI_API_KEY": {
+      "description": "Google Gemini API key for the assistant, document extraction and the validator judge.",
+      "documentationUrl": "https://aistudio.google.com/app/apikey"
+    }
+  },
+  "forwardPorts": [8080],
+  "portsAttributes": {
+    "8080": { "label": "HealthAssist AI", "onAutoForward": "openBrowser" }
+  },
+  "otherPortsAttributes": { "onAutoForward": "silent" },
+  "postCreateCommand": "bash .devcontainer/setup.sh",
+  "postStartCommand": "docker compose up -d --build",
+  "postAttachCommand": "cat .devcontainer/WELCOME.txt 2>/dev/null || true"
+}
