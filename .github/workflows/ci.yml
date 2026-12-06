@@ -2,6 +2,7 @@ name: ci
 on:
   push: { branches: [main] }
   pull_request:
+  workflow_dispatch:
 
 jobs:
   backend:
@@ -24,9 +25,11 @@ jobs:
       - run: npm ci
       - run: npm run lint && npm run build
 
-  # Nightly or manual: full benchmark gate against the staging stack, using the private datasets.
+  # Manual: full benchmark gate against the staging stack, using the private datasets.
+  # Needs a self-hosted runner labelled `staging`. Once one is registered, set the repository
+  # variable STAGING_RUNNER=true and start the workflow from the Actions tab ("Run workflow").
   eval-gate:
-    if: github.event_name == 'push'
+    if: github.event_name == 'workflow_dispatch' && vars.STAGING_RUNNER == 'true'
     needs: [backend]
     runs-on: [self-hosted, staging]
     steps:
