@@ -13,6 +13,7 @@ from app.api.deps import (
     rate_limit,
 )
 from app.api.v1.uploads import read_validated
+from app.core.logging import log
 from app.core.security import has_permission
 from app.db.models import Document, JobStatus, Role, User
 from app.db.session import get_db
@@ -20,6 +21,7 @@ from app.schemas import DocumentOut
 from app.services import storage
 from app.services.audit import audit
 from app.services.queue import enqueue
+from app.services.retrieval import invalidate_cache
 
 router = APIRouter()
 ALLOWED = {"application/pdf", "image/png", "image/jpeg", "image/tiff", "text/plain"}
@@ -61,12 +63,15 @@ async def upload_document(request: Request, file: UploadFile = File(...),
 
 
 @router.get("", response_model=list[DocumentOut])
-async def list_documents(patient_id: uuid.UUID | None = None, limit: int = 50,
+async def list_documents(patient_id: uuid.UUID | None = None, kb: bool = False, limit: int = 50,
                          user: User = Depends(rate_limit), db: AsyncSession = Depends(get_db)):
+    """`kb=true` lists only the shared knowledge base (documents that belong to no patient)."""
     scope = await accessible_patient_ids(db, user)
     stmt = (select(Document).where(patient_scope_filter(Document.patient_id, scope, include_kb=True))
             .order_by(Document.created_at.desc()).limit(min(limit, 200)))
-    if patient_id:
+    if kb:
+        stmt = stmt.where(Document.patient_id.is_(None))
+    elif patient_id:
         await ensure_patient_access(db, user, patient_id)
         stmt = stmt.where(Document.patient_id == patient_id)
     return (await db.execute(stmt)).scalars().all()
@@ -99,9 +104,36 @@ async def download_document(doc_id: uuid.UUID, request: Request, user: User = De
                                       "Cache-Control": "private, no-store"})
 
 
+def _ensure_can_modify(user: User, doc: Document) -> None:
+    if doc.patient_id is None:
+        if user.role != Role.admin:
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Only admins can change the knowledge base")
+    elif not (has_permission(user.role.value, "records:write") or doc.uploaded_by == user.id):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Not allowed to change this document")
+
+
+@router.delete("/{doc_id}", status_code=204)
+async def delete_document(doc_id: uuid.UUID, request: Request, user: User = Depends(rate_limit),
+                          db: AsyncSession = Depends(get_db)):
+    """Remove a document, its index entries (chunks cascade) and the stored file."""
+    doc = await _get_doc(db, user, doc_id)
+    _ensure_can_modify(user, doc)
+    key = doc.storage_key
+    await db.delete(doc)
+    await audit(db, user.id, "delete", "document", doc_id, ip=client_ip(request),
+                meta={"filename": doc.filename}, commit=False)
+    await db.commit()
+    await invalidate_cache()
+    try:
+        await storage.delete_object(key)
+    except Exception as exc:  # the record is gone; an orphaned object is only a storage leak
+        log.warning("document.delete_object_failed", key=key, error=str(exc))
+
+
 @router.post("/{doc_id}/reprocess", status_code=202)
 async def reprocess(doc_id: uuid.UUID, user: User = Depends(rate_limit), db: AsyncSession = Depends(get_db)):
     doc = await _get_doc(db, user, doc_id)
+    _ensure_can_modify(user, doc)
     doc.status, doc.error = JobStatus.queued, None
     await db.commit()
     await enqueue("process_document", str(doc_id), job_id=f"doc:{doc_id}:{uuid.uuid4().hex[:6]}")

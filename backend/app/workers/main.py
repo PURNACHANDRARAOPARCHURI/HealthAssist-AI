@@ -25,6 +25,7 @@ from app.services.extraction import ClinicalExtraction, extract_clinical
 from app.services.llm import llm
 from app.services.ocr import extract_text
 from app.services.phi import Pseudonymizer
+from app.services.retrieval import invalidate_cache
 
 INSERT_CHUNK = text("""
     INSERT INTO chunks (id, document_id, patient_id, ord, page, section, content, embedding)
@@ -83,7 +84,7 @@ async def process_document(ctx, doc_id: str) -> dict:
             doc.processing_ms = int((time.perf_counter() - t0) * 1000)
             await db.commit()
             # A new document makes cached retrieval results for this scope stale.
-            await _invalidate_retrieval_cache(ctx)
+            await invalidate_cache()
             log.info("document.indexed", doc_id=doc_id, chunks=len(drafts), ms=doc.processing_ms)
             return {"chunks": len(drafts)}
         except Exception as exc:
@@ -93,12 +94,6 @@ async def process_document(ctx, doc_id: str) -> dict:
             await db.commit()
             log.exception("document.failed", doc_id=doc_id)
             raise
-
-
-async def _invalidate_retrieval_cache(ctx) -> None:
-    redis = ctx["redis"]
-    async for key in redis.scan_iter(match="ret:*", count=500):
-        await redis.delete(key)
 
 
 class VisionFinding(BaseModel):

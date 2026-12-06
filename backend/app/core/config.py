@@ -36,6 +36,9 @@ class Settings(BaseSettings):
     access_token_ttl_min: int = 15
     refresh_token_ttl_days: int = 7
     cookie_secure: bool = False
+    # Optional admin account created by `python -m app.cli bootstrap` (run by the migrate service).
+    admin_email: str | None = None
+    admin_password: SecretStr | None = None
 
     # --- LLM (Google Gemini) -------------------------------------------------
     gemini_api_key: SecretStr = SecretStr("")
@@ -74,6 +77,7 @@ class Settings(BaseSettings):
     rate_limit_per_min: int = 120
     phi_redaction: bool = True
     otel_endpoint: str | None = None
+    eval_dir: str = "/eval"  # benchmark thresholds and results, shown on the Model quality page
 
 
 @lru_cache

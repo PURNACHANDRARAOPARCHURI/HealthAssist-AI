@@ -23,6 +23,7 @@ class AgentState(TypedDict, total=False):
     scope_patient_ids: list[str] | None  # None = unrestricted (admin)
     document_ids: list[str]
     image_ids: list[str]
+    auto_context: bool  # documents/images were attached by the server, not chosen by the user
     # --- coordinator ---
     plan: Plan
     # --- parallel specialist outputs (reducers allow concurrent writes) ---

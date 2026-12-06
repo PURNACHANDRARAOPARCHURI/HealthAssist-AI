@@ -58,7 +58,13 @@ async def hybrid_search(db: AsyncSession, query: str, patient_ids: list[uuid.UUI
     qvec = await model_clients.embed_query(query)
     scope = _scope_sql(patient_ids, document_ids)
     sql = text(f"""
-        WITH vec AS (
+        WITH lexq AS (
+            -- Match ANY query term and let ts_rank_cd order the results. A natural-language
+            -- question ANDed together ("what is the latest HbA1c") almost never matches one chunk,
+            -- which would silently turn hybrid search into dense-only search.
+            SELECT NULLIF(replace(plainto_tsquery('english', :q)::text, '&', '|'), '')::tsquery AS q
+        ),
+        vec AS (
             SELECT id, row_number() OVER (ORDER BY dist) AS rnk FROM (
                 SELECT c.id, c.embedding <=> CAST(CAST(:qvec AS text) AS vector) AS dist
                 FROM chunks c WHERE {scope}
@@ -67,8 +73,8 @@ async def hybrid_search(db: AsyncSession, query: str, patient_ids: list[uuid.UUI
         lex AS (
             SELECT id, row_number() OVER (ORDER BY r DESC) AS rnk FROM (
                 SELECT c.id, ts_rank_cd(c.tsv, q) AS r
-                FROM chunks c, websearch_to_tsquery('english', :q) q
-                WHERE c.tsv @@ q AND {scope}
+                FROM chunks c, lexq
+                WHERE lexq.q IS NOT NULL AND c.tsv @@ lexq.q AND {scope}
                 ORDER BY r DESC LIMIT :k) l
         ),
         fused AS (
@@ -137,3 +143,10 @@ async def retrieve(db: AsyncSession, query: str, patient_ids: list[uuid.UUID] | 
 
     await redis.set(key, json.dumps([asdict(h) for h in hits]), ex=settings.retrieval_cache_ttl_s)
     return hits
+
+
+async def invalidate_cache() -> None:
+    """Drop cached retrieval results. Call whenever the indexed corpus changes."""
+    redis = get_redis()
+    async for key in redis.scan_iter(match="ret:*", count=500):
+        await redis.delete(key)

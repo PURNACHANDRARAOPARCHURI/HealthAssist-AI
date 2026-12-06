@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import accessible_patient_ids, client_ip, ensure_patient_access, rate_limit, require
 from app.db.models import CareTeam, Document, MedicalImage, Patient, Prediction, Role, User
 from app.db.session import get_db
-from app.schemas import PatientIn, PatientOut
+from app.schemas import AccessOut, EmailIn, MemberOut, PatientIn, PatientOut
 from app.services.audit import audit
 
 router = APIRouter()
@@ -50,13 +50,74 @@ async def get_patient(patient_id: uuid.UUID, request: Request, user: User = Depe
     return patient
 
 
-@router.post("/{patient_id}/care-team/{member_id}", status_code=204)
-async def add_care_team(patient_id: uuid.UUID, member_id: uuid.UUID, request: Request,
+async def _user_by_email(db: AsyncSession, email: str) -> User:
+    user = (await db.execute(select(User).where(User.email == email.lower()))).scalar_one_or_none()
+    if user is None or not user.is_active:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No active account with that email")
+    return user
+
+
+@router.get("/{patient_id}/access", response_model=AccessOut)
+async def get_access(patient_id: uuid.UUID, user: User = Depends(require("records:read")),
+                     db: AsyncSession = Depends(get_db)):
+    """Who can see this record: the care team and the patient's own portal account."""
+    patient = await ensure_patient_access(db, user, patient_id)
+    members = (await db.execute(
+        select(User).join(CareTeam, CareTeam.user_id == User.id).where(CareTeam.patient_id == patient_id)
+        .order_by(User.full_name))).scalars().all()
+    owner = await db.get(User, patient.owner_user_id) if patient.owner_user_id else None
+    return AccessOut(care_team=[MemberOut.model_validate(m) for m in members],
+                     patient_account=MemberOut.model_validate(owner) if owner else None)
+
+
+@router.post("/{patient_id}/care-team", response_model=MemberOut, status_code=201)
+async def add_care_team(patient_id: uuid.UUID, body: EmailIn, request: Request,
                         user: User = Depends(require("records:write")), db: AsyncSession = Depends(get_db)):
     await ensure_patient_access(db, user, patient_id)
-    await db.merge(CareTeam(patient_id=patient_id, user_id=member_id))
+    member = await _user_by_email(db, body.email)
+    if member.role not in (Role.clinician, Role.radiologist):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Only clinicians and radiologists can join a care team")
+    await db.merge(CareTeam(patient_id=patient_id, user_id=member.id))
     await audit(db, user.id, "grant_access", "patient", patient_id, ip=client_ip(request),
+                meta={"member": str(member.id)})
+    return member
+
+
+@router.delete("/{patient_id}/care-team/{member_id}", status_code=204)
+async def remove_care_team(patient_id: uuid.UUID, member_id: uuid.UUID, request: Request,
+                           user: User = Depends(require("records:write")), db: AsyncSession = Depends(get_db)):
+    await ensure_patient_access(db, user, patient_id)
+    if member_id == user.id:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "You cannot remove yourself from the care team")
+    link = await db.get(CareTeam, (patient_id, member_id))
+    if link is not None:
+        await db.delete(link)
+    await audit(db, user.id, "revoke_access", "patient", patient_id, ip=client_ip(request),
                 meta={"member": str(member_id)})
+
+
+@router.put("/{patient_id}/patient-account", response_model=MemberOut)
+async def link_patient_account(patient_id: uuid.UUID, body: EmailIn, request: Request,
+                               user: User = Depends(require("records:write")),
+                               db: AsyncSession = Depends(get_db)):
+    """Give a registered patient access to their own record (and only their own)."""
+    patient = await ensure_patient_access(db, user, patient_id)
+    account = await _user_by_email(db, body.email)
+    if account.role != Role.patient:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "That account is not a patient account")
+    patient.owner_user_id = account.id
+    await audit(db, user.id, "link_patient_account", "patient", patient_id, ip=client_ip(request),
+                meta={"account": str(account.id)})
+    return account
+
+
+@router.delete("/{patient_id}/patient-account", status_code=204)
+async def unlink_patient_account(patient_id: uuid.UUID, request: Request,
+                                 user: User = Depends(require("records:write")),
+                                 db: AsyncSession = Depends(get_db)):
+    patient = await ensure_patient_access(db, user, patient_id)
+    patient.owner_user_id = None
+    await audit(db, user.id, "unlink_patient_account", "patient", patient_id, ip=client_ip(request))
 
 
 @router.get("/{patient_id}/timeline")

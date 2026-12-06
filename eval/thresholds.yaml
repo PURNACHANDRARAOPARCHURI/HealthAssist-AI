@@ -16,6 +16,7 @@ groundedness:                  # validator judge on held-out clinical Q&A
   mean_grounded_score: 0.90
 imaging:                       # DenseNet121 on your labelled CXR validation set
   per_class_auroc: 0.90        # classes below this gate ship as "unvalidated"
+  min_positives: 10            # fewer positives than this: AUROC is noise, class stays unvalidated
   macro_auroc_validated: 0.90
   min_validated_classes: 5
   latency_p95_ms: 600

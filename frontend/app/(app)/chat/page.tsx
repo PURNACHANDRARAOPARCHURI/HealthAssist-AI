@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { BookOpen, Check, Loader2, Plus, Send, Square } from "lucide-react";
+import { BookOpen, Check, Loader2, Plus, Send, Square, Trash2 } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
@@ -49,6 +49,17 @@ function ChatInner() {
     setConversationId(c.id);
     setPatientId(c.patient_id ?? "");
     setMessages(await api.get<ChatMessage[]>(`/conversations/${c.id}/messages`));
+  }
+
+  async function removeConversation(c: Conv) {
+    if (!window.confirm(`Delete the conversation "${c.title}"? This cannot be undone.`)) return;
+    try {
+      await api.del(`/conversations/${c.id}`);
+      if (c.id === conversationId) newChat();
+      qc.invalidateQueries({ queryKey: ["conversations"] });
+    } catch (err) {
+      setError(err);
+    }
   }
 
   function newChat() {
@@ -131,10 +142,13 @@ function ChatInner() {
         </div>
         <ul className="flex-1 overflow-y-auto p-2">
           {convs.data?.map((c) => (
-            <li key={c.id}>
-              <button onClick={() => openConversation(c)}
-                className={`w-full truncate rounded-lg px-3 py-2 text-left text-sm ${c.id === conversationId ? "bg-accent-soft text-accent" : "hover:bg-surface-2"}`}>
+            <li key={c.id} className={`group flex items-center rounded-lg ${c.id === conversationId ? "bg-accent-soft text-accent" : "hover:bg-surface-2"}`}>
+              <button onClick={() => openConversation(c)} className="min-w-0 flex-1 truncate px-3 py-2 text-left text-sm">
                 {c.title}
+              </button>
+              <button onClick={() => removeConversation(c)} aria-label={`Delete conversation: ${c.title}`}
+                className="mr-1 rounded p-1.5 text-muted opacity-0 hover:text-danger focus:opacity-100 group-hover:opacity-100">
+                <Trash2 className="size-3.5" />
               </button>
             </li>
           ))}
@@ -196,7 +210,11 @@ function ChatInner() {
 function AssistantMessage({ msg, streaming }: { msg: ChatMessage; streaming: boolean }) {
   const v = msg.meta?.validation;
   return (
-    <div className="max-w-[92%]">
+    <div className="max-w-[92%]" onClick={(e) => {
+      // A citation link points into the collapsed sources list: open it so the jump lands.
+      const href = (e.target as HTMLElement).closest("a")?.getAttribute("href");
+      if (href?.startsWith("#cite-")) e.currentTarget.querySelector("details")?.setAttribute("open", "");
+    }}>
       <div className="prose-clinical text-sm">
         {msg.content ? <ReactMarkdown remarkPlugins={[remarkGfm]}>{linkCitations(msg.content)}</ReactMarkdown>
           : <span className="inline-flex items-center gap-2 text-muted"><Loader2 className="size-4 animate-spin" /> Agents are working…</span>}

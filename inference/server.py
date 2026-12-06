@@ -33,18 +33,30 @@ GATE = float(os.getenv("AUROC_GATE", "0.90"))
 VALIDATION_FILE = Path(os.getenv("VALIDATION_FILE", "/app/eval/imaging.json"))
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 
-model =xrv.models.DenseNet(weights=MODEL_WEIGHTS).to(DEVICE).eval()
+model = xrv.models.DenseNet(weights=MODEL_WEIGHTS).to(DEVICE).eval()
 LABELS = [p for p in model.pathologies]
 
 
-def _validated_labels() -> set[str]:
-    if VALIDATION_FILE.exists():
-        aurocs = json.loads(VALIDATION_FILE.read_text()).get("per_class_auroc", {})
-        return {k for k, v in aurocs.items() if v is not None and v >= GATE}
-    return set()
+_validated: tuple[float, set[str]] = (-1.0, set())
 
 
-VALIDATED = _validated_labels()
+def validated_labels() -> set[str]:
+    """Classes that passed the AUROC gate. Re-read when the benchmark file changes, so a new
+    evaluation run takes effect without restarting the service."""
+    global _validated
+    try:
+        mtime = VALIDATION_FILE.stat().st_mtime
+    except OSError:
+        return set()
+    if mtime != _validated[0]:
+        try:
+            aurocs = json.loads(VALIDATION_FILE.read_text()).get("per_class_auroc", {})
+            _validated = (mtime, {k for k, v in aurocs.items() if v is not None and v >= GATE})
+        except ValueError:
+            pass  # file is mid-write; keep the previous set
+    return _validated[1]
+
+
 app = FastAPI(title="HealthAssist Imaging Inference", version="1.0.0")
 
 
@@ -140,7 +152,7 @@ def grad_cam(tensor: np.ndarray, class_idx: int) -> bytes:
     heat[..., 1] = (cam_np * 120).astype(np.uint8)
     heat[..., 3] = (cam_np * 170).astype(np.uint8)
     canvas = Image.fromarray(base).convert("RGBA")
-    canvas.alpha_composite(Image.fromarray(heat, "RGBA"))
+    canvas.alpha_composite(Image.fromarray(heat))
     buf = io.BytesIO()
     canvas.convert("RGB").save(buf, format="PNG", optimize=True)
     return buf.getvalue()
@@ -149,7 +161,8 @@ def grad_cam(tensor: np.ndarray, class_idx: int) -> bytes:
 # ----------------------------------------------------------------------------- API
 @app.get("/healthz")
 async def healthz():
-    return {"status": "ok", "device": DEVICE, "model": MODEL_WEIGHTS, "validated_labels": sorted(VALIDATED)}
+    return {"status": "ok", "device": DEVICE, "model": MODEL_WEIGHTS,
+            "validated_labels": sorted(validated_labels())}
 
 
 @app.post("/v1/cxr/predict")
@@ -168,12 +181,13 @@ async def predict(file: UploadFile = File(...), heatmap: bool = Query(True)):
     probs = await job.future
 
     findings = []
+    validated = validated_labels()
     for idx, label in enumerate(LABELS):
         if not label:
             continue  # the "all" weights carry unused output slots with empty labels
         p = float(probs[idx])
         findings.append({"label": label, "probability": round(p, 4), "positive": p >= 0.5,
-                         "validated": label in VALIDATED})
+                         "validated": label in validated})
     findings.sort(key=lambda f: f["probability"], reverse=True)
 
     heatmap_b64 = None

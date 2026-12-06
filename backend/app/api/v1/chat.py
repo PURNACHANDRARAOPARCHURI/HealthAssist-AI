@@ -24,7 +24,7 @@ from app.api.deps import accessible_patient_ids, client_ip, ensure_patient_acces
 from app.core.config import settings
 from app.core.logging import log
 from app.core.telemetry import STAGE_LATENCY
-from app.db.models import Conversation, Message, User
+from app.db.models import Conversation, Document, JobStatus, MedicalImage, Message, User
 from app.db.session import SessionLocal, get_db
 from app.schemas import ChatIn, ConversationOut, MessageOut
 from app.services.audit import audit
@@ -54,6 +54,20 @@ async def chat_stream(body: ChatIn, request: Request, user: User = Depends(requi
         db.add(conv)
         await db.flush()
 
+    # A patient-scoped question with nothing attached still gets that patient's latest structured
+    # results (document summaries, lab flags, imaging findings), not only retrieved text chunks.
+    document_ids, image_ids = list(body.document_ids), list(body.image_ids)
+    auto_context = bool(body.patient_id) and not document_ids and not image_ids
+    if auto_context:
+        document_ids = list((await db.execute(
+            select(Document.id).where(Document.patient_id == body.patient_id,
+                                      Document.status == JobStatus.completed)
+            .order_by(Document.created_at.desc()).limit(5))).scalars().all())
+        image_ids = list((await db.execute(
+            select(MedicalImage.id).where(MedicalImage.patient_id == body.patient_id,
+                                          MedicalImage.status == JobStatus.completed)
+            .order_by(MedicalImage.created_at.desc()).limit(3))).scalars().all())
+
     history_rows = (await db.execute(
         select(Message).where(Message.conversation_id == conv.id)
         .order_by(Message.created_at.desc()).limit(settings.history_turns * 2))).scalars().all()
@@ -71,8 +85,9 @@ async def chat_stream(body: ChatIn, request: Request, user: User = Depends(requi
         "patient_id": str(body.patient_id) if body.patient_id else None,
         "patient_name": patient_name,
         "scope_patient_ids": None if scope is None else [str(p) for p in scope],
-        "document_ids": [str(d) for d in body.document_ids],
-        "image_ids": [str(i) for i in body.image_ids],
+        "document_ids": [str(d) for d in document_ids],
+        "image_ids": [str(i) for i in image_ids],
+        "auto_context": auto_context,
     }
     conv_id = conv.id
 
@@ -132,3 +147,13 @@ async def messages(conv_id: uuid.UUID, user: User = Depends(rate_limit), db: Asy
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Conversation not found")
     stmt = select(Message).where(Message.conversation_id == conv_id).order_by(Message.created_at)
     return (await db.execute(stmt)).scalars().all()
+
+
+@router.delete("/conversations/{conv_id}", status_code=204)
+async def delete_conversation(conv_id: uuid.UUID, user: User = Depends(rate_limit),
+                              db: AsyncSession = Depends(get_db)):
+    conv = await db.get(Conversation, conv_id)
+    if conv is None or conv.user_id != user.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Conversation not found")
+    await db.delete(conv)
+    await db.commit()

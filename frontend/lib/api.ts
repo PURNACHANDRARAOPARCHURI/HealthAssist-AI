@@ -55,6 +55,11 @@ export const api = {
     (await raw(path, { method: "POST", body: body === undefined ? undefined : JSON.stringify(body) }))
       .json()
       .catch(() => undefined) as Promise<T>,
+  put: async <T>(path: string, body?: unknown) =>
+    (await raw(path, { method: "PUT", body: body === undefined ? undefined : JSON.stringify(body) })).json() as Promise<T>,
+  del: async (path: string) => {
+    await raw(path, { method: "DELETE" });
+  },
   upload: async <T>(path: string, form: FormData) => (await raw(path, { method: "POST", body: form })).json() as Promise<T>,
   blobUrl: async (path: string) => URL.createObjectURL(await (await raw(path)).blob()),
 };
@@ -99,6 +104,8 @@ export type Doc = {
   summary: string | null; entities: Record<string, any> | null; page_count: number | null;
   ocr_pages: number | null; error: string | null; processing_ms: number | null; created_at: string;
 };
+export type Member = { id: string; email: string; full_name: string; role: string };
+export type Access = { care_team: Member[]; patient_account: Member | null };
 export type Finding = { label: string; probability: number; positive: boolean; validated: boolean };
 export type ImageRec = {
   id: string; patient_id: string; filename: string; modality: string; status: string; error: string | null;

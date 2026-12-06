@@ -1,16 +1,18 @@
 "use client";
 
-import { Activity, LayoutDashboard, LogOut, MessageSquareText, Search, Users } from "lucide-react";
+import { Activity, BookOpen, Gauge, LayoutDashboard, LogOut, MessageSquareText, Search, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { useAuth } from "@/lib/auth";
 
-const NAV = [
+const NAV: { href: string; label: string; icon: typeof Activity; hideFor?: string[] }[] = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/patients", label: "Patients", icon: Users },
   { href: "/chat", label: "AI Assistant", icon: MessageSquareText },
   { href: "/search", label: "Search", icon: Search },
+  { href: "/knowledge", label: "Knowledge base", icon: BookOpen },
+  { href: "/quality", label: "Model quality", icon: Gauge, hideFor: ["patient"] },
 ];
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
@@ -33,7 +35,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           <Activity className="size-5 text-accent" />
           <span className="whitespace-nowrap font-semibold">HealthAssist AI</span>
         </div>
-        {NAV.map(({ href, label, icon: Icon }) => {
+        {NAV.filter((n) => !n.hideFor?.includes(user.role)).map(({ href, label, icon: Icon }) => {
           const active = href === "/" ? path === "/" : path.startsWith(href);
           return (
             <Link key={href} href={href}

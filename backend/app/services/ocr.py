@@ -34,9 +34,35 @@ def ocr_image_bytes(data: bytes) -> str:
     result, _ = _ocr_engine()(data)
     if not result:
         return ""
-    # result: [[box, text, score], ...] -> sort top-to-bottom, then left-to-right
-    lines = sorted(result, key=lambda r: (round(r[0][0][1] / 12), r[0][0][0]))
-    return "\n".join(r[1] for r in lines if float(r[2]) >= 0.5)
+    return _reading_order([(r[0], r[1]) for r in result if float(r[2]) >= 0.5])
+
+
+def _reading_order(boxes: list[tuple[list, str]]) -> str:
+    """Join detected text boxes into lines, top to bottom and left to right.
+
+    A scan is rarely perfectly straight, so boxes on one printed line differ by a few pixels in
+    height. Boxes are therefore grouped into a line when their vertical centres are within half
+    a text height of each other, instead of bucketing y coordinates into fixed bands (which
+    reorders words whenever a line straddles a band boundary).
+    """
+    items = []
+    for quad, text in boxes:
+        ys, xs = [pt[1] for pt in quad], [pt[0] for pt in quad]
+        items.append(((min(ys) + max(ys)) / 2, min(xs), max(ys) - min(ys), text))
+    if not items:
+        return ""
+    items.sort(key=lambda it: it[0])
+    heights = sorted(it[2] for it in items)
+    tolerance = max(heights[len(heights) // 2] * 0.5, 4.0)
+    lines: list[list[tuple]] = [[items[0]]]
+    for it in items[1:]:
+        current = lines[-1]
+        centre = sum(x[0] for x in current) / len(current)
+        if abs(it[0] - centre) <= tolerance:
+            current.append(it)
+        else:
+            lines.append([it])
+    return "\n".join(" ".join(it[3] for it in sorted(line, key=lambda it: it[1])) for line in lines)
 
 
 def extract_text(data: bytes, content_type: str) -> list[PageText]:

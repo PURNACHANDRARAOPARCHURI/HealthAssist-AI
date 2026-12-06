@@ -9,6 +9,7 @@ type Overview = {
   documents: Record<string, number>;
   images: Record<string, number>;
   top_findings: { label: string; count: number }[];
+  documents_daily: { day: string; count: number }[];
   chat: {
     answers_7d: number; latency_p50_ms: number | null; latency_p95_ms: number | null; ttft_p50_ms: number | null;
     validation_pass_rate: number | null; grounded_score: number | null;
@@ -18,6 +19,34 @@ type Overview = {
 const ms = (v: number | null) => (v == null ? "—" : v >= 1000 ? `${(v / 1000).toFixed(1)} s` : `${Math.round(v)} ms`);
 const pct = (v: number | null) => (v == null ? "—" : `${Math.round(v * 100)}%`);
 const sum = (o: Record<string, number>) => Object.values(o).reduce((a, b) => a + b, 0);
+
+function DailyBars({ rows }: { rows: { day: string; count: number }[] }) {
+  // Fill the gaps so a day with no uploads shows as an empty slot instead of vanishing.
+  const byDay = new Map(rows.map((r) => [r.day, r.count]));
+  const days = Array.from({ length: 14 }, (_, i) => {
+    const d = new Date();
+    d.setDate(d.getDate() - (13 - i));
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    return { key, label: d.toLocaleDateString(undefined, { day: "numeric", month: "short" }), count: byDay.get(key) ?? 0 };
+  });
+  const max = Math.max(1, ...days.map((d) => d.count));
+  if (days.every((d) => d.count === 0)) return <p className="text-sm text-muted">No uploads in this period.</p>;
+  return (
+    <div>
+      <div className="flex h-28 items-end gap-0.5 border-b border-border">
+        {days.map((d) => (
+          <div key={d.key} className="group relative flex h-full flex-1 items-end justify-center" title={`${d.label}: ${d.count} document${d.count === 1 ? "" : "s"}`}>
+            {d.count > 0 && <span className="absolute -top-1 hidden text-[11px] tabular-nums text-muted group-hover:block">{d.count}</span>}
+            <span className="w-full max-w-6 rounded-t bg-accent opacity-85 group-hover:opacity-100" style={{ height: `${(d.count / max) * 88}%` }} />
+          </div>
+        ))}
+      </div>
+      <div className="mt-1 flex justify-between text-[11px] text-muted">
+        <span>{days[0].label}</span><span>peak {max}/day</span><span>{days[13].label}</span>
+      </div>
+    </div>
+  );
+}
 
 export default function Dashboard() {
   const { data, error, isLoading } = useQuery({
@@ -61,6 +90,11 @@ export default function Dashboard() {
               <Stat label="Validation pass rate" value={pct(data.chat.validation_pass_rate)} hint="Target ≥ 90%" />
               <Stat label="Grounded score" value={pct(data.chat.grounded_score)} hint="Target ≥ 90%" />
             </div>
+          </section>
+
+          <section className="card p-4">
+            <h2 className="mb-3 text-sm font-semibold">Documents uploaded per day, last 14 days</h2>
+            <DailyBars rows={data.documents_daily} />
           </section>
 
           <section className="card p-4">

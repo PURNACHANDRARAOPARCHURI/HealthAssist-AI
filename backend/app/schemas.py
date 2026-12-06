@@ -122,3 +122,20 @@ class SearchHitOut(BaseModel):
     page: int | None
     content: str
     score: float
+
+
+# --- access management --------------------------------------------------------
+class EmailIn(BaseModel):
+    email: EmailStr
+
+
+class MemberOut(ORM):
+    id: uuid.UUID
+    email: str
+    full_name: str
+    role: str
+
+
+class AccessOut(BaseModel):
+    care_team: list[MemberOut]
+    patient_account: MemberOut | None

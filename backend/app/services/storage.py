@@ -43,6 +43,11 @@ async def get_object(key: str) -> bytes:
         return await obj["Body"].read()
 
 
+async def delete_object(key: str) -> None:
+    async with _client() as s3:
+        await s3.delete_object(Bucket=settings.s3_bucket, Key=key)
+
+
 async def stream_object(key: str, chunk_size: int = 1 << 16) -> AsyncIterator[bytes]:
     async with _client() as s3:
         obj = await s3.get_object(Bucket=settings.s3_bucket, Key=key)

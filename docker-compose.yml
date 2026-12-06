@@ -27,7 +27,8 @@ services:
   # --- Application ---------------------------------------------------------------------
   migrate:
     <<: *backend
-    command: ["alembic", "upgrade", "head"]
+    # Applies migrations, then creates the admin account from ADMIN_EMAIL / ADMIN_PASSWORD if set.
+    command: ["sh", "-c", "alembic upgrade head && python -m app.cli bootstrap"]
     restart: "no"
 
   api:
@@ -35,6 +36,8 @@ services:
     depends_on:
       migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
+    environment:
+      WEB_CONCURRENCY: ${API_WORKERS:-2}
     volumes: ["./eval:/eval"]
 
   worker:
@@ -48,7 +51,7 @@ services:
       retries: 3
     depends_on:
       migrate: { condition: service_completed_successfully }
-    deploy: { replicas: 2 }
+    deploy: { replicas: "${WORKER_REPLICAS:-1}" }
 
   # --- Model serving -------------------------------------------------------------------
   embeddings:
@@ -69,6 +72,12 @@ services:
       VALIDATION_FILE: /app/eval/imaging.json
       BATCH_WINDOW_MS: "8"
     volumes: ["./eval/results:/app/eval:ro"]
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8001/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 90s
     restart: unless-stopped
 
   # --- Data ----------------------------------------------------------------------------
@@ -78,7 +87,7 @@ services:
       POSTGRES_USER: healthassist
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-healthassist}
       POSTGRES_DB: healthassist
-    command: ["postgres", "-c", "shared_buffers=512MB", "-c", "maintenance_work_mem=512MB",
+    command: ["postgres", "-c", "shared_buffers=256MB", "-c", "maintenance_work_mem=256MB",
               "-c", "max_connections=300"]
     volumes: ["pg-data:/var/lib/postgresql/data"]
     healthcheck:

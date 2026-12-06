@@ -50,12 +50,16 @@ def _timed(name: str, t0: float) -> dict[str, float]:
 async def coordinator(state: AgentState) -> dict:
     t0 = time.perf_counter()
     q = state["query"]
+    chitchat = bool(CHITCHAT.match(q))
     has_images = bool(state.get("image_ids"))
+    # Only images the user attached themselves justify the strong tier; context the server
+    # attached automatically must not make every patient question slow.
+    user_images = has_images and not state.get("auto_context")
     plan = {
-        "use_documents": bool(state.get("document_ids")),
-        "use_retrieval": not CHITCHAT.match(q),
-        "use_imaging": has_images,
-        "strong_model": has_images or bool(COMPLEX.search(q)) or len(q) > 400,
+        "use_documents": bool(state.get("document_ids")) and not chitchat,
+        "use_retrieval": not chitchat,
+        "use_imaging": has_images and not chitchat,
+        "strong_model": user_images or bool(COMPLEX.search(q)) or len(q) > 400,
         "emergency": bool(EMERGENCY.search(q)),
     }
     get_stream_writer()({"type": "plan", "plan": plan})

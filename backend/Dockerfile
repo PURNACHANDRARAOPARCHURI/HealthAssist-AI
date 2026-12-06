@@ -14,6 +14,8 @@ USER app
 
 EXPOSE 8000
 HEALTHCHECK --interval=15s --timeout=3s CMD curl -fs http://localhost:8000/healthz || exit 1
-# Uvicorn workers under Gunicorn: one process per core, async I/O inside each worker.
-CMD ["gunicorn", "app.main:app", "-k", "uvicorn.workers.UvicornWorker", "-w", "4", "-b", "0.0.0.0:8000", \
+# Uvicorn workers under Gunicorn, async I/O inside each worker. Gunicorn reads the worker count
+# from WEB_CONCURRENCY, so it can be tuned per environment without rebuilding.
+ENV WEB_CONCURRENCY=4
+CMD ["gunicorn", "app.main:app", "-k", "uvicorn.workers.UvicornWorker", "-b", "0.0.0.0:8000", \
      "--timeout", "120", "--graceful-timeout", "30", "--keep-alive", "75"]
