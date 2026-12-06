@@ -35,7 +35,7 @@ medications."* You can also register your own account.
   the demo account can see what you upload.
 - The Space sleeps after a period with no visitors. The first visit afterwards takes a few minutes while
   the models load, and all data is reset when it restarts.
-- It runs on a free 2-CPU machine, so answers are slower than on a real deployment. The AI features use
+- It runs on a 2-CPU machine, so answers are slower than on a real deployment. The AI features use
   a free-tier Gemini key with usage limits, so they may pause briefly when the demo is busy.
 - HealthAssist AI is decision-support software, not a medical device.
 

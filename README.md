@@ -7,21 +7,6 @@
 ![Next.js](https://img.shields.io/badge/Next.js-15-000000?logo=nextdotjs&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17%20%2B%20pgvector-4169E1?logo=postgresql&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
-[![Live demo](https://img.shields.io/badge/Live%20demo-Hugging%20Face-FFD21E?logo=huggingface&logoColor=black)](https://purnap909-healthassist-ai.hf.space)
-
-## 🌐 Live demo: [purnap909-healthassist-ai.hf.space](https://purnap909-healthassist-ai.hf.space)
-
-Open the link and sign in with the public demo account. You don't need to install anything.
-
-| Email | Password |
-|---|---|
-| `demo@example.com` | `HealthAssist-demo` |
-
-The demo clinician is on the care team of 12 fictional patients. Open **AI Assistant**, pick a patient
-and ask, for example, *"Summarise abnormal labs and current medications."* The demo runs on a free
-[Hugging Face Space](https://huggingface.co/spaces/Purnap909/HealthAssist-AI): if nobody has used it
-recently it may take a few minutes to wake up, and its data is reset each time it restarts.
-**Never upload real patient data to the demo.**
 
 HealthAssist AI reads clinical documents and medical images and answers questions about them.
 Clinicians upload PDFs, scanned reports and X-rays. Workers in the background run OCR, index the
@@ -36,12 +21,12 @@ BAAI bge-m3 and bge-reranker-v2-m3 · DenseNet121 · RapidOCR · NGINX · Docker
 > sample and evaluation records in this repository are synthetic. No real patient data is
 > included.
 
-### ▶ Run your own copy in the browser
+### ▶ Try it in your browser
 
 [![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/PURNACHANDRARAOPARCHURI/HealthAssist-AI?quickstart=1)
 
-To get a private copy of the whole app, with your own data and Gemini key, start it in a GitHub
-Codespace. [How it works ↓](#run-it-in-github-codespaces)
+Click the button to start the whole app in a GitHub Codespace and open it in your browser. You
+don't need to install anything. [How it works ↓](#run-it-in-github-codespaces)
 
 ---
 
@@ -299,10 +284,10 @@ you're done. The setup lives in [`.devcontainer/`](.devcontainer/).
 
 ### Deploy your own Hugging Face Space
 
-The [live demo](https://purnap909-healthassist-ai.hf.space) runs the whole stack in one container on
-a free Hugging Face Space (2 vCPU, 16 GB RAM). The files are in
-[`deploy/huggingface/`](deploy/huggingface/): a Dockerfile, supervisord, NGINX on port 7860, and a
-script that creates the demo account and loads the synthetic patients.
+[`deploy/huggingface/`](deploy/huggingface/) packages the whole stack as one container for a Hugging
+Face Docker Space (CPU basic: 2 vCPU, 16 GB RAM). Docker Spaces need a Hugging Face PRO
+subscription. The folder contains a Dockerfile, the supervisord and NGINX (port 7860) configs, and a
+script that creates a public demo account and loads the synthetic patients.
 
 1. Create a **Docker** Space and upload `deploy/huggingface/Dockerfile` and
    `deploy/huggingface/README.md` to the root of the Space. The README holds the Space settings.
